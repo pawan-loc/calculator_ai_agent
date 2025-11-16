@@ -93,4 +93,4 @@ if __name__ == "__main__":
     print("🧮 Calculator Endpoint: POST http://localhost:8000/api/calculate")
     print("\n" + "=" * 60)
     
-    uvicorn.run(app, host="0.0.0.0", port=8000)
+    uvicorn.run(app, host="0.0.0.0", port=8001)
