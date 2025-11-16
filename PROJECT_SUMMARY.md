@@ -103,8 +103,11 @@ curl -X POST "http://localhost:8000/api/calculate" \
 
 ## 📊 Architecture
 
+### Single Calculation Flow
 ```
 User Query (Natural Language)
+    ↓
+Keyword Detection (API Layer)
     ↓
 Calculator Agent (GPT-4o-mini)
     ↓
@@ -113,6 +116,26 @@ Extracts parameters & selects tool
 Mortgage Calculator OR Affordability Calculator
     ↓
 Structured JSON Response
+```
+
+### Comparison Flow
+```
+User Query with Comparison Keywords ("compare", "vs", etc.)
+    ↓
+Keyword Detection (API Layer)
+    ↓
+Comparison Agent (GPT-4o-mini)
+    ↓
+Extracts parameters for BOTH scenarios
+    ↓
+Comparison Tool (Mortgage OR Affordability)
+    ↓
+Runs both calculations & generates analysis
+    ↓
+Structured Comparison JSON Response
+  - Scenario 1 results
+  - Scenario 2 results
+  - Analysis (best option, differences, recommendation)
 ```
 
 ---
