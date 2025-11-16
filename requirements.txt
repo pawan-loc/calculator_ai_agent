@@ -1,0 +1,20 @@
+# Financial Calculator API - Python Dependencies
+
+# Core Framework
+fastapi==0.115.5
+uvicorn[standard]==0.32.1
+pydantic==2.10.3
+
+# LangChain & LangGraph
+langgraph==0.2.53
+langchain==0.3.13
+langchain-openai==0.2.14
+
+# OpenAI
+openai>=1.58.1
+
+# Environment Management
+python-dotenv==1.0.1
+
+# Async Support
+httpx==0.28.1

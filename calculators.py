@@ -1,0 +1,171 @@
+#!/usr/bin/env python3
+"""
+Calculator Workflow with Financial Calculator Tools
+Agent helps users with mortgage and affordability calculations
+"""
+
+import os
+from typing import TypedDict, Annotated, Sequence
+from dotenv import load_dotenv
+from langgraph.graph import StateGraph, END
+from langgraph.graph.message import add_messages
+from langgraph.prebuilt import ToolNode
+from langchain_core.messages import BaseMessage, HumanMessage, AIMessage
+
+# Import calculator tools and agent
+from calculator_tools import get_calculator_tools
+from calculator_agent import create_calculator_agent
+
+
+# Define the state for our graph
+class CalculatorState(TypedDict):
+    """State of the calculator agent containing messages"""
+    messages: Annotated[Sequence[BaseMessage], add_messages]
+
+
+def calculator_agent_node(state: CalculatorState) -> CalculatorState:
+    """
+    Node that uses Calculator Agent with bound calculator tools.
+    The agent decides which calculator to use and asks for missing inputs.
+    """
+    messages = state["messages"]
+    last_message = messages[-1]
+    
+    print(f"\n📝 User input: {last_message.content}")
+    
+    # Create agent with calculator tools bound
+    tools = get_calculator_tools()
+    calc_agent = create_calculator_agent(tools=tools)
+    
+    # Let the agent decide
+    response = calc_agent.calculate(last_message.content)
+    
+    # Return updated state with agent's response
+    return {"messages": [response]}
+
+
+def should_continue(state: CalculatorState):
+    """
+    Determine if we should continue to tools or end.
+    """
+    messages = state["messages"]
+    last_message = messages[-1]
+    
+    # If there are tool calls, continue to tools node
+    if hasattr(last_message, "tool_calls") and last_message.tool_calls:
+        return "tools"
+    # Otherwise, we're done (agent is asking for more info or providing results)
+    return "end"
+
+
+def create_graph() -> StateGraph:
+    """
+    Create and return the Calculator workflow.
+    Flow: agent -> tools (if needed) -> END
+    """
+    # Get calculator tools and create ToolNode
+    tools = get_calculator_tools()
+    tool_node = ToolNode(tools)
+    
+    # Create the graph
+    workflow = StateGraph(CalculatorState)
+    
+    # Add nodes
+    workflow.add_node("agent", calculator_agent_node)
+    workflow.add_node("tools", tool_node)  # ToolNode handles execution automatically
+    
+    # Set entry point
+    workflow.set_entry_point("agent")
+    
+    # Add conditional edges
+    workflow.add_conditional_edges(
+        "agent",
+        should_continue,
+        {
+            "tools": "tools",  # If agent calls tools, go to tools node
+            "end": END  # Otherwise, end
+        }
+    )
+    
+    # After tools execute, END
+    workflow.add_edge("tools", END)
+    
+    # Compile the graph
+    return workflow.compile()
+
+
+def run_calculator(query: str, silent: bool = False):
+    """
+    Run the calculator agent with a query.
+    
+    Args:
+        query: The user's question about mortgage or affordability
+        silent: If True, suppress print statements (for API use)
+    
+    Returns:
+        Dictionary with calculation results or error
+    """
+    if not silent:
+        print("=" * 60)
+        print("🧮 Financial Calculator Agent")
+        print("=" * 60)
+    
+    # Create the graph
+    graph = create_graph()
+    
+    # Initial state
+    initial_state = {
+        "messages": [HumanMessage(content=query)]
+    }
+    
+    # Run the agent
+    result = graph.invoke(initial_state)
+    
+    # Get the final message
+    final_message = result["messages"][-1]
+    
+    # Check if it's a tool result with structured data
+    if hasattr(final_message, 'content'):
+        content = final_message.content
+        
+        # If content is a string, try to parse it or return as is
+        if isinstance(content, str):
+            if not silent:
+                print(f"\n💬 Agent: {content}")
+            return {"response": content}
+        # If it's already structured data (from tool), return it
+        elif isinstance(content, dict):
+            if not silent:
+                print(f"\n📊 Results: {content}")
+            return content
+    
+    return {"error": "No valid response from agent"}
+
+
+def main():
+    """
+    Main function to run the calculator agent interactively.
+    """
+    print("\n👋 Welcome to Financial Calculator Agent!")
+    print("I can help you with:")
+    print("  • Mortgage Payment Calculations")
+    print("  • Home Affordability Calculations\n")
+    
+    while True:
+        query = input("\n💬 What would you like to calculate? (or 'quit' to exit): ").strip()
+        
+        if query.lower() in ['quit', 'exit', 'q']:
+            print("\n👋 Goodbye!")
+            break
+        
+        if not query:
+            continue
+        
+        try:
+            run_calculator(query)
+        except Exception as e:
+            print(f"\n❌ Error: {str(e)}")
+
+
+if __name__ == "__main__":
+    main()
