@@ -105,6 +105,9 @@ def run_calculator(query: str, silent: bool = False):
     Returns:
         Dictionary with calculation results or error
     """
+    import json
+    from langchain_core.messages import ToolMessage
+    
     if not silent:
         print("=" * 60)
         print("🧮 Financial Calculator Agent")
@@ -121,7 +124,29 @@ def run_calculator(query: str, silent: bool = False):
     # Run the agent
     result = graph.invoke(initial_state)
     
-    # Get the final message
+    # Look for ToolMessage in the messages (this contains the calculation results)
+    for message in reversed(result["messages"]):
+        if isinstance(message, ToolMessage):
+            # Tool messages contain the structured calculation data
+            content = message.content
+            
+            # Parse the JSON string if it's a string
+            if isinstance(content, str):
+                try:
+                    parsed_content = json.loads(content)
+                    if not silent:
+                        print(f"\n📊 Calculation Results: {json.dumps(parsed_content, indent=2)}")
+                    return parsed_content
+                except json.JSONDecodeError:
+                    if not silent:
+                        print(f"\n💬 Result: {content}")
+                    return {"response": content}
+            elif isinstance(content, dict):
+                if not silent:
+                    print(f"\n📊 Calculation Results: {content}")
+                return content
+    
+    # If no tool message found, check the final message
     final_message = result["messages"][-1]
     
     # Check if it's a tool result with structured data
